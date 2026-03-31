@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Painel de Inteligência Educacional - SENAI</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel (Para compilação JSX direto no navegador pelo GitHub Pages) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        senai: {
+                            blue: '#004a8f',
+                            lightblue: '#0072c6',
+                            red: '#cc0000',
+                            green: '#4caf50',
+                            orange: '#d97745'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f8fafc; font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Ajuste fino para gráficos no mobile */
+        .chart-wrapper { min-height: 300px; height: 50vh; max-height: 400px; }
+        @media (min-width: 768px) { .chart-wrapper { height: 380px; } }
+    </style>
+</head>
+<body class="overflow-x-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // Registrar plugin de rótulos de dados
+        Chart.register(ChartDataLabels);
+
+        // --- BASE DE DADOS ESTRUTURADA (2024, 2025, 2026) ---
+        const baseDeDados = {
+            '2024': {
+                'Todas': { previsto: 31765, realizado: 27563, concluintes: 5490, evadidos: 2420, ah: 1.676 },
+                'Presencial': {
+                    previsto: 18166, realizado: 15321,
+                    categorias: {
+                        'Inic. Profissional': { previsto: 996, realizado: 166 },
+                        'Aprendizagem Ind.': { previsto: 3382, realizado: 3144 },
+                        'Qualificação Prof.': { previsto: 2775, realizado: 2679 },
+                        'Aperfeiçoamento Prof.': { previsto: 3040, realizado: 4235 },
+                        'Aprendizagem Téc.': { previsto: 0, realizado: 0 },
+                        'Novo Ensino Médio': { previsto: 2986, realizado: 1525 },
+                        'NEM SEDUC': { previsto: 0, realizado: 0 },
+                        'Habilitação Téc.': { previsto: 3862, realizado: 2758 },
+                        'Graduação Tec.': { previsto: 694, realizado: 504 },
+                        'Graduação Bach.': { previsto: 280, realizado: 267 },
+                        'Pós-Graduação': { previsto: 51, realizado: 43 },
+                        'Extensão': { previsto: 100, realizado: 0 }
+                    }
+                },
+                'EAD': {
+                    previsto: 13599, realizado: 12242,
+                    categorias: {
+                        'Inic. Profissional': { previsto: 1623, realizado: 948 },
+                        'Aprendizagem Ind.': { previsto: 479, realizado: 504 },
+                        'Qualificação Prof.': { previsto: 3710, realizado: 5228 },
+                        'Aperfeiçoamento Prof.': { previsto: 2651, realizado: 707 },
+                        'Aprendizagem Téc.': { previsto: 0, realizado: 0 },
+                        'Novo Ensino Médio': { previsto: 0, realizado: 0 },
+                        'NEM SEDUC': { previsto: 0, realizado: 0 },
+                        'Habilitação Téc.': { previsto: 4336, realizado: 4316 },
+                        'Graduação Tec.': { previsto: 0, realizado: 0 },
+                        'Graduação Bach.': { previsto: 0, realizado: 0 },
+                        'Pós-Graduação': { previsto: 800, realizado: 539 },
+                        'Extensão': { previsto: 0, realizado: 0 }
+                    }
+                }
+            },
+            '2025': {
+                'Todas': { previsto: 46106, realizado: 38167, concluintes: 6505, evadidos: 4345, ah: 2.459 },
+                'Presencial': {
+                    previsto: 31222, realizado: 23298,
+                    categorias: {
+                        'Inic. Profissional': { previsto: 830, realizado: 755 },
+                        'Aprendizagem Ind.': { previsto: 3652, realizado: 3417 },
+                        'Qualificação Prof.': { previsto: 3368, realizado: 2394 },
+                        'Aperfeiçoamento Prof.': { previsto: 4079, realizado: 2218 },
+                        'Aprendizagem Téc.': { previsto: 0, realizado: 0 },
+                        'Novo Ensino Médio': { previsto: 2854, realizado: 1043 },
+                        'NEM SEDUC': { previsto: 10720, realizado: 10544 },
+                        'Habilitação Téc.': { previsto: 4445, realizado: 1962 },
+                        'Graduação Tec.': { previsto: 646, realizado: 608 },
+                        'Graduação Bach.': { previsto: 394, realizado: 340 },
+                        'Pós-Graduação': { previsto: 152, realizado: 17 },
+                        'Extensão': { previsto: 82, realizado: 0 }
+                    }
+                },
+                'EAD': {
+                    previsto: 14884, realizado: 14869,
+                    categorias: {
+                        'Inic. Profissional': { previsto: 2457, realizado: 2883 },
+                        'Aprendizagem Ind.': { previsto: 591, realizado: 429 },
+                        'Qualificação Prof.': { previsto: 3786, realizado: 5912 },
+                        'Aperfeiçoamento Prof.': { previsto: 2805, realizado: 1150 },
+                        'Aprendizagem Téc.': { previsto: 0, realizado: 0 },
+                        'Novo Ensino Médio': { previsto: 0, realizado: 0 },
+                        'NEM SEDUC': { previsto: 0, realizado: 0 },
+                        'Habilitação Téc.': { previsto: 4425, realizado: 3848 },
+                        'Graduação Tec.': { previsto: 0, realizado: 0 },
+                        'Graduação Bach.': { previsto: 0, realizado: 0 },
+                        'Pós-Graduação': { previsto: 820, realizado: 647 },
+                        'Extensão': { previsto: 0, realizado: 0 }
+                    }
+                }
+            },
+            '2026': {
+                'Todas': { previsto: 44837, realizado: 37086, concluintes: 4155, evadidos: 3524, ah: 2.029 },
+                'Presencial': {
+                    previsto: 30036, realizado: 27385,
+                    categorias: {
+                        'Inic. Profissional': { previsto: 1025, realizado: 277 },
+                        'Aprendizagem Ind.': { previsto: 3867, realizado: 3887 },
+                        'Qualificação Prof.': { previsto: 3531, realizado: 2977 },
+                        'Aperfeiçoamento Prof.': { previsto: 3198, realizado: 2917 },
+                        'Aprendizagem Téc.': { previsto: 15, realizado: 15 },
+                        'Novo Ensino Médio': { previsto: 2426, realizado: 1281 },
+                        'NEM SEDUC': { previsto: 12077, realizado: 13092 },
+                        'Habilitação Téc.': { previsto: 2557, realizado: 1658 },
+                        'Graduação Tec.': { previsto: 786, realizado: 603 },
+                        'Graduação Bach.': { previsto: 473, realizado: 385 },
+                        'Pós-Graduação': { previsto: 51, realizado: 47 },
+                        'Extensão': { previsto: 30, realizado: 246 }
+                    }
+                },
+                'EAD': {
+                    previsto: 14801, realizado: 9701,
+                    categorias: {
+                        'Inic. Profissional': { previsto: 1967, realizado: 1440 },
+                        'Aprendizagem Ind.': { previsto: 335, realizado: 337 },
+                        'Qualificação Prof.': { previsto: 5595, realizado: 3674 },
+                        'Aperfeiçoamento Prof.': { previsto: 2161, realizado: 873 },
+                        'Aprendizagem Téc.': { previsto: 0, realizado: 0 },
+                        'Novo Ensino Médio': { previsto: 0, realizado: 0 },
+                        'NEM SEDUC': { previsto: 0, realizado: 0 },
+                        'Habilitação Téc.': { previsto: 3831, realizado: 2808 },
+                        'Graduação Tec.': { previsto: 0, realizado: 0 },
+                        'Graduação Bach.': { previsto: 0, realizado: 0 },
+                        'Pós-Graduação': { previsto: 912, realizado: 569 },
+                        'Extensão': { previsto: 0, realizado: 0 }
+                    }
+                }
+            }
+        };
+
+        const todasCategorias = ['Inic. Profissional', 'Aprendizagem Ind.', 'Qualificação Prof.', 'Aperfeiçoamento Prof.', 'Aprendizagem Téc.', 'Novo Ensino Médio', 'NEM SEDUC', 'Habilitação Téc.', 'Graduação Tec.', 'Graduação Bach.', 'Pós-Graduação', 'Extensão'];
+        const todosFormatos = ['Presencial', 'EAD'];
+
+        const getFilteredData = (y, f, m) => {
+            let prev = 0; let real = 0;
+            if (!baseDeDados[y]) return { previsto: 0, realizado: 0 };
+
+            if (m === 'Todas') {
+                if (f === 'Todas') {
+                    prev = baseDeDados[y]['Todas'].previsto;
+                    real = baseDeDados[y]['Todas'].realizado;
+                } else {
+                    prev = baseDeDados[y][f].previsto;
+                    real = baseDeDados[y][f].realizado;
+                }
+            } else {
+                if (f === 'Todas') {
+                    const p = baseDeDados[y]['Presencial'].categorias[m] || { previsto: 0, realizado: 0 };
+                    const e = baseDeDados[y]['EAD'].categorias[m] || { previsto: 0, realizado: 0 };
+                    prev = p.previsto + e.previsto;
+                    real = p.realizado + e.realizado;
+                } else {
+                    const c = baseDeDados[y][f].categorias[m] || { previsto: 0, realizado: 0 };
+                    prev = c.previsto;
+                    real = c.realizado;
+                }
+            }
+            return { previsto: prev, realizado: real };
+        };
+
+        // --- COMPONENTES UI (Ícones e Cards) ---
+        const IconFilter = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>;
+        const IconTrendingUp = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>;
+        const IconTrendingDown = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"></polyline><polyline points="16 17 22 17 22 11"></polyline></svg>;
+        const IconUsers = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>;
+        const IconTarget = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>;
+        const IconInfo = () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>;
+
+        const KpiCard = ({ title, value, subtitle, trend, isPositive, icon, helpText }) => (
+            <div className="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between hover:shadow-md transition-shadow relative group h-full">
+                <div className="flex justify-between items-start">
+                    <div>
+                        <p className="text-xs md:text-sm font-medium text-slate-500 mb-1">{title}</p>
+                        <h3 className="text-2xl md:text-3xl font-bold text-slate-800 break-all">{value}</h3>
+                    </div>
+                    <div className={`p-2 md:p-3 rounded-lg shrink-0 ${isPositive === null ? 'bg-slate-100 text-slate-600' : isPositive ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>
+                        {icon}
+                    </div>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center text-xs md:text-sm gap-y-1">
+                    {trend && (
+                        <span className={`flex items-center font-medium ${isPositive === null ? 'text-slate-500' : isPositive ? 'text-green-600' : 'text-red-600'}`}>
+                            {isPositive !== null && (isPositive ? <IconTrendingUp /> : <IconTrendingDown />)}
+                            <span className="ml-1">{trend}</span>
+                        </span>
+                    )}
+                    <span className="text-slate-400 ml-2">{subtitle}</span>
+                </div>
+                
+                {helpText && (
+                    <div className="mt-4 pt-3 border-t border-slate-50 flex items-start gap-1.5 text-xs text-slate-400">
+                        <div className="mt-0.5 shrink-0"><IconInfo /></div>
+                        <p className="leading-tight">{helpText}</p>
+                    </div>
+                )}
+            </div>
+        );
+
+        // --- COMPONENTE DO GRÁFICO PADRÃO ---
+        const ChartContainer = ({ id, type, data, options }) => {
+            const chartRef = useRef(null);
+            const chartInstance = useRef(null);
+
+            useEffect(() => {
+                if (chartInstance.current) {
+                    chartInstance.current.destroy();
+                }
+                const ctx = chartRef.current.getContext('2d');
+                chartInstance.current = new Chart(ctx, { type, data, options });
+
+                return () => {
+                    if (chartInstance.current) {
+                        chartInstance.current.destroy();
+                    }
+                };
+            }, [data, options, type]);
+
+            return (
+                <div className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-slate-100 w-full flex flex-col">
+                    <div className="chart-wrapper relative w-full">
+                        <canvas ref={chartRef} id={id}></canvas>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- COMPONENTE DO GRÁFICO DE ROSCA COM TEXTO CENTRAL ---
+        const DoughnutWithText = ({ id, type, data, options, centerText, centerLabel }) => {
+            const chartRef = useRef(null);
+            const chartInstance = useRef(null);
+
+            useEffect(() => {
+                if (chartInstance.current) {
+                    chartInstance.current.destroy();
+                }
+                const ctx = chartRef.current.getContext('2d');
+                chartInstance.current = new Chart(ctx, { type, data, options });
+
+                return () => {
+                    if (chartInstance.current) {
+                        chartInstance.current.destroy();
+                    }
+                };
+            }, [data, options, type]);
+
+            return (
+                <div className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-slate-100 w-full relative flex flex-col items-center justify-center">
+                    <div className="chart-wrapper relative w-full p-4 md:p-6">
+                        <canvas ref={chartRef} id={id}></canvas>
+                    </div>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pt-8">
+                        <span className="text-3xl md:text-4xl font-extrabold text-slate-800 bg-white/70 backdrop-blur-sm rounded px-2">{centerText}</span>
+                        <p className="text-xs md:text-sm text-slate-600 font-bold bg-white/70 backdrop-blur-sm rounded px-2 mt-1">{centerLabel}</p>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- APLICAÇÃO PRINCIPAL ---
+        const App = () => {
+            // ESTADOS DOS FILTROS
+            const [periodo, setPeriodo] = useState('2026_2025');
+            const [formato, setFormato] = useState('Todas');
+            const [modalidade, setModalidade] = useState('Todas');
+
+            const [ano, prevAno] = periodo.split('_');
+            
+            const currentData = getFilteredData(ano, formato, modalidade);
+            const prevData = getFilteredData(prevAno, formato, modalidade);
+
+            // CÁLCULOS DINÂMICOS GERAIS
+            const varMatriculas = prevData.realizado > 0 ? (((currentData.realizado - prevData.realizado) / prevData.realizado) * 100).toFixed(1) : (currentData.realizado > 0 ? 100 : 0);
+            const atingimentoMetaAtual = currentData.previsto > 0 ? ((currentData.realizado / currentData.previsto) * 100).toFixed(1) : '0.0';
+            const atingimentoMetaPrev = prevData.previsto > 0 ? ((prevData.realizado / prevData.previsto) * 100).toFixed(1) : '0.0';
+            
+            let breakdownKeys = [];
+            let getBreakdownVal = (y, key) => 0;
+
+            if (modalidade === 'Todas') {
+                breakdownKeys = todasCategorias;
+                getBreakdownVal = (y, key) => getFilteredData(y, formato, key).realizado;
+            } else {
+                breakdownKeys = todosFormatos;
+                getBreakdownVal = (y, key) => getFilteredData(y, key, modalidade).realizado;
+            }
+
+            const catAtualValues = breakdownKeys.map(k => getBreakdownVal(ano, k));
+            const catPrevValues = breakdownKeys.map(k => getBreakdownVal(prevAno, k));
+
+            const analiseCategorias = breakdownKeys.map(cat => {
+                const valCurr = getBreakdownVal(ano, cat);
+                const valPrev = getBreakdownVal(prevAno, cat);
+                const variacaoAbsoluta = valCurr - valPrev;
+                const variacaoRelativa = valPrev === 0 ? (valCurr > 0 ? 100 : 0) : (variacaoAbsoluta / valPrev * 100);
+                return { cat, valCurr, valPrev, variacaoAbsoluta, variacaoRelativa };
+            }).sort((a, b) => b.variacaoAbsoluta - a.variacaoAbsoluta);
+
+            const tops = analiseCategorias.filter(c => c.variacaoAbsoluta > 0).slice(0, 3);
+            const bottoms = analiseCategorias.filter(c => c.variacaoAbsoluta < 0).reverse().slice(0, 3);
+            const destaquePositivo = analiseCategorias[0] || { cat: 'N/A' };
+            const destaqueNegativo = analiseCategorias[analiseCategorias.length - 1] || { cat: 'N/A' };
+
+            // Cálculos para o gráfico histórico em linha
+            let histLabels = ['2024', '2025', '2026'];
+            let histDataPoints = [
+                getFilteredData('2024', formato, modalidade).realizado,
+                getFilteredData('2025', formato, modalidade).realizado,
+                getFilteredData('2026', formato, modalidade).realizado
+            ];
+
+            if (formato === 'Todas' && modalidade === 'Todas') {
+                histLabels = ['2023', '2024', '2025', '2026'];
+                histDataPoints = [27645, 28483, 39532, 37086];
+            }
+
+            const histFirst = histDataPoints[0] || 0;
+            const histLast = histDataPoints[histDataPoints.length - 1] || 0;
+            const histVar = histFirst > 0 ? (((histLast - histFirst) / histFirst) * 100).toFixed(1) : 0;
+            const histTrend = histVar >= 0 ? 'expansão' : 'retração';
+            const metaStatus = parseFloat(atingimentoMetaAtual) >= 90 ? "alta aderência" : parseFloat(atingimentoMetaAtual) >= 75 ? "desempenho moderado" : "alerta crítico";
+
+            const gapPrevistoRealizado = currentData.previsto - currentData.realizado;
+            const isMetaSuperada = gapPrevistoRealizado < 0;
+            const gapAbsoluto = Math.abs(gapPrevistoRealizado);
+
+            const shareCategorias = breakdownKeys.map(cat => {
+                const val = getBreakdownVal(ano, cat);
+                const pct = currentData.realizado > 0 ? (val / currentData.realizado) * 100 : 0;
+                return { cat, val, pct };
+            }).sort((a, b) => b.val - a.val);
+
+            // --- DADOS DA TABELA COMPARATIVA E GRÁFICO 3 ANOS ---
+            const data2024 = breakdownKeys.map(cat => modalidade === 'Todas' ? getFilteredData('2024', formato, cat).realizado : getFilteredData('2024', cat, modalidade).realizado);
+            const data2025 = breakdownKeys.map(cat => modalidade === 'Todas' ? getFilteredData('2025', formato, cat).realizado : getFilteredData('2025', cat, modalidade).realizado);
+            const data2026 = breakdownKeys.map(cat => modalidade === 'Todas' ? getFilteredData('2026', formato, cat).realizado : getFilteredData('2026', cat, modalidade).realizado);
+
+            const tabelaComparativa = breakdownKeys.map(cat => {
+                let valAtual = modalidade === 'Todas' ? getFilteredData(ano, formato, cat).realizado : getFilteredData(ano, cat, modalidade).realizado;
+                let valPrev = modalidade === 'Todas' ? getFilteredData(prevAno, formato, cat).realizado : getFilteredData(prevAno, cat, modalidade).realizado;
+                const varAbs = valAtual - valPrev;
+                let varRel = valPrev === 0 ? (valAtual > 0 ? 100 : 0) : ((varAbs / valPrev) * 100);
+                return { cat, valAtual, valPrev, varAbs, varRel };
+            });
+
+            // Ajuste dinâmico para telas pequenas nos gráficos
+            const isMobile = window.innerWidth < 768;
+
+            // --- CONFIGS DOS GRÁFICOS DINÂMICOS ---
+            const chartHistorico = {
+                type: 'line',
+                data: {
+                    labels: histLabels,
+                    datasets: [{ label: `Matrículas`, data: histDataPoints, borderColor: '#004a8f', backgroundColor: '#004a8f', tension: 0.4, borderWidth: 3 }]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, 
+                    layout: { padding: { top: 35, right: 30, left: 10 } },
+                    plugins: { 
+                        legend: { position: 'top' }, 
+                        title: { display: true, text: `Evolução Histórica (${ano})`, font: { size: isMobile ? 14 : 16 } },
+                        datalabels: { 
+                            display: true,
+                            align: 'top', 
+                            anchor: 'end',
+                            color: '#004a8f', 
+                            font: { weight: 'bold', size: isMobile ? 10 : 12 }, 
+                            formatter: (v) => v > 0 ? v.toLocaleString('pt-BR') : '' 
+                        }
+                    },
+                    scales: { y: { beginAtZero: false } }
+                }
+            };
+
+            const chartComparativo = {
+                type: 'bar',
+                data: {
+                    labels: breakdownKeys,
+                    datasets: [
+                        { label: prevAno, data: catPrevValues, backgroundColor: '#94a3b8', borderRadius: 4 },
+                        { label: ano, data: catAtualValues, backgroundColor: formato === 'EAD' ? '#00a0e3' : '#004a8f', borderRadius: 4 }
+                    ]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, 
+                    layout: { padding: { top: 35 } },
+                    plugins: { 
+                        title: { display: true, text: `Comparativo de Portfólio: ${prevAno} vs ${ano}`, font: { size: isMobile ? 14 : 16 } },
+                        datalabels: {
+                            display: true,
+                            anchor: 'end', 
+                            align: 'top',
+                            rotation: isMobile ? -90 : 0, // No mobile vira 90 graus para caber
+                            offset: isMobile ? 4 : 0,
+                            color: '#475569', 
+                            font: { weight: 'bold', size: isMobile ? 9 : 10 },
+                            formatter: (value) => value > 0 ? value.toLocaleString('pt-BR') : ''
+                        }
+                    },
+                    scales: { x: { ticks: { font: { size: isMobile ? 9 : 10 }, maxRotation: 45, minRotation: 45 } } }
+                }
+            };
+
+            const chartMetas = {
+                type: 'doughnut',
+                data: {
+                    labels: ['Realizado', 'Faltante para Meta'],
+                    datasets: [{
+                        data: [currentData.realizado, Math.max(0, currentData.previsto - currentData.realizado)],
+                        backgroundColor: [formato === 'EAD' ? '#00a0e3' : '#004a8f', '#e2e8f0'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false, cutout: '75%',
+                    layout: { padding: isMobile ? 10 : 20 },
+                    plugins: {
+                        title: { display: true, text: `Atingimento de Meta ${ano}`, font: { size: isMobile ? 14 : 16 } },
+                        datalabels: { 
+                            display: true,
+                            color: '#ffffff',
+                            font: { weight: 'bold', size: isMobile ? 10 : 12 },
+                            formatter: (value) => value > 0 ? value.toLocaleString('pt-BR') : ''
+                        }
+                    }
+                }
+            };
+
+            const chartDetalhamento3Anos = {
+                type: 'bar',
+                data: {
+                    labels: breakdownKeys,
+                    datasets: [
+                        { label: '2024', data: data2024, backgroundColor: '#cbd5e1', borderRadius: 4 },
+                        { label: '2025', data: data2025, backgroundColor: '#00a0e3', borderRadius: 4 },
+                        { label: '2026', data: data2026, backgroundColor: '#004a8f', borderRadius: 4 }
+                    ]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, 
+                    layout: { padding: { top: 45 } },
+                    plugins: { 
+                        title: { display: false },
+                        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                        datalabels: { 
+                            display: true,
+                            anchor: 'end',
+                            align: 'end',
+                            rotation: -90, 
+                            offset: 4,
+                            color: '#475569',
+                            font: { weight: 'bold', size: isMobile ? 8 : 9 },
+                            formatter: (value) => value > 0 ? value.toLocaleString('pt-BR') : ''
+                        }
+                    },
+                    scales: { x: { ticks: { font: { size: isMobile ? 9 : 10 }, maxRotation: 45, minRotation: 45 } } }
+                }
+            };
+
+            return (
+                <div className="min-h-screen p-3 sm:p-4 md:p-8 max-w-7xl mx-auto">
+                    {/* CABEÇALHO E FILTROS */}
+                    <header className="mb-6 md:mb-8 flex flex-col gap-4 md:gap-6">
+                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                            <div>
+                                <div className="flex flex-wrap items-center gap-2 md:gap-3 mb-2">
+                                    <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">Inteligência Educacional</h1>
+                                    <span className="bg-senai-blue text-white text-[10px] md:text-xs font-bold px-2 md:px-3 py-1 rounded-full">SENAI GO</span>
+                                </div>
+                                <p className="text-sm md:text-base text-slate-500 font-medium">Análise Dinâmica do 1º Bimestre (Janeiro a Fevereiro)</p>
+                            </div>
+                            <img src="https://i.postimg.cc/RZ7Shjmy/DET_-_azul.png" alt="Logotipo FIEG SENAI" className="h-8 sm:h-10 md:h-16 object-contain self-start md:self-auto" />
+                        </div>
+                        
+                        <div className="bg-blue-50/50 border border-blue-100 p-3 md:p-4 rounded-xl text-xs md:text-sm text-slate-600 flex gap-2 md:gap-3">
+                            <div className="shrink-0 mt-0.5"><IconInfo /></div>
+                            <p><strong>Como usar este painel:</strong> Selecione o <em>Ano Base</em>, o <em>Formato</em> (Presencial/EAD) e a <em>Modalidade</em> de ensino na barra abaixo. Todos os gráficos, metas e análises de texto da página serão atualizados automaticamente para refletir apenas os dados do cruzamento que você escolheu.</p>
+                        </div>
+
+                        {/* BARRA DE FILTROS TOTALMENTE RESPONSIVA */}
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col lg:flex-row items-start lg:items-center gap-4 w-full">
+                            <div className="flex items-center gap-2 text-senai-blue font-bold shrink-0 border-b lg:border-b-0 border-slate-100 pb-2 lg:pb-0 w-full lg:w-auto">
+                                <IconFilter /> Filtros:
+                            </div>
+                            
+                            <div className="flex flex-col sm:flex-row w-full lg:w-auto gap-4 lg:gap-5 flex-1">
+                                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1 sm:gap-2 w-full sm:w-auto">
+                                    <label className="text-xs md:text-sm text-slate-500 font-medium shrink-0">Ano Base:</label>
+                                    <select value={periodo} onChange={(e) => setPeriodo(e.target.value)} className="w-full sm:w-auto bg-slate-50 border border-slate-300 text-slate-800 rounded-lg focus:ring-senai-blue focus:border-senai-blue block p-2 text-sm font-bold cursor-pointer">
+                                        <option value="2026_2025">2026 (vs 2025)</option>
+                                        <option value="2026_2024">2026 (vs 2024)</option>
+                                        <option value="2025_2024">2025 (vs 2024)</option>
+                                    </select>
+                                </div>
+                                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1 sm:gap-2 w-full sm:w-auto">
+                                    <label className="text-xs md:text-sm text-slate-500 font-medium shrink-0">Formato:</label>
+                                    <select value={formato} onChange={(e) => setFormato(e.target.value)} className="w-full sm:w-auto bg-slate-50 border border-slate-300 text-slate-800 rounded-lg focus:ring-senai-blue focus:border-senai-blue block p-2 text-sm font-bold cursor-pointer">
+                                        <option value="Todas">Total Geral</option>
+                                        <option value="Presencial">Presencial</option>
+                                        <option value="EAD">EAD</option>
+                                    </select>
+                                </div>
+                                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1 sm:gap-2 w-full sm:w-auto flex-1">
+                                    <label className="text-xs md:text-sm text-slate-500 font-medium shrink-0">Modalidade:</label>
+                                    <select value={modalidade} onChange={(e) => setModalidade(e.target.value)} className="w-full bg-slate-50 border border-slate-300 text-slate-800 rounded-lg focus:ring-senai-blue focus:border-senai-blue block p-2 text-sm font-bold cursor-pointer">
+                                        <option value="Todas">Todas as Modalidades</option>
+                                        {todasCategorias.map(c => <option key={c} value={c}>{c}</option>)}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* KPIs TOP */}
+                    <div className="mb-8 md:mb-10">
+                        <h2 className="text-base md:text-lg font-bold text-slate-800">Indicadores Chave (KPIs)</h2>
+                        <p className="text-xs md:text-sm text-slate-500 mb-4">Cartões de resumo que apresentam a "fotografia atual" da sua seleção de filtros, comparando o realizado do ano escolhido com o ano anterior.</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+                            <KpiCard 
+                                title={`Matrículas`} value={currentData.realizado.toLocaleString('pt-BR')} subtitle={`vs ${prevData.realizado.toLocaleString('pt-BR')} (${prevAno})`} trend={`${varMatriculas}%`} isPositive={varMatriculas >= 0} icon={<IconUsers />} helpText="Soma total de alunos matriculados ativos no 1º bimestre dentro dos filtros selecionados."
+                            />
+                            <KpiCard 
+                                title="Atingimento da Meta" value={`${atingimentoMetaAtual}%`} subtitle={`Previsto: ${currentData.previsto.toLocaleString('pt-BR')}`} trend={parseFloat(atingimentoMetaAtual) >= parseFloat(atingimentoMetaPrev) ? `+${(atingimentoMetaAtual - atingimentoMetaPrev).toFixed(1)}%` : `${(atingimentoMetaAtual - atingimentoMetaPrev).toFixed(1)}%`} isPositive={parseFloat(atingimentoMetaAtual) >= parseFloat(atingimentoMetaPrev)} icon={<IconTarget />} helpText="Percentual de matrículas realizadas em relação à meta orçamentária estabelecida para este grupo."
+                            />
+                            {formato === 'Todas' && modalidade === 'Todas' ? (
+                                <>
+                                    <KpiCard title={`Concluintes Gerais`} value={baseDeDados[ano]['Todas'].concluintes.toLocaleString('pt-BR')} subtitle={`vs ${baseDeDados[prevAno]['Todas'].concluintes.toLocaleString('pt-BR')}`} trend={`${(((baseDeDados[ano]['Todas'].concluintes - baseDeDados[prevAno]['Todas'].concluintes)/baseDeDados[prevAno]['Todas'].concluintes)*100).toFixed(1)}%`} isPositive={baseDeDados[ano]['Todas'].concluintes >= baseDeDados[prevAno]['Todas'].concluintes} icon={<IconTrendingUp />} helpText="Alunos que finalizaram com sucesso o fluxo do curso no período." />
+                                    <KpiCard title={`Evadidos Gerais`} value={baseDeDados[ano]['Todas'].evadidos.toLocaleString('pt-BR')} subtitle={`vs ${baseDeDados[prevAno]['Todas'].evadidos.toLocaleString('pt-BR')}`} trend={`${(((baseDeDados[ano]['Todas'].evadidos - baseDeDados[prevAno]['Todas'].evadidos)/baseDeDados[prevAno]['Todas'].evadidos)*100).toFixed(1)}%`} isPositive={baseDeDados[ano]['Todas'].evadidos <= baseDeDados[prevAno]['Todas'].evadidos} icon={<IconTrendingDown />} helpText="Alunos que abandonaram ou cancelaram o curso (menor é melhor)." />
+                                </>
+                            ) : (
+                                <>
+                                    <KpiCard title={`Share de Matrículas`} value={`${((currentData.realizado / baseDeDados[ano]['Todas'].realizado)*100).toFixed(1)}%`} subtitle={`da captação global`} trend={null} isPositive={null} icon={<IconUsers />} helpText="Qual o 'peso' ou representatividade dessa sua seleção frente ao total geral da instituição."/>
+                                    <KpiCard title={`Atingimento Ano Anterior`} value={`${atingimentoMetaPrev}%`} subtitle={`Desempenho em ${prevAno}`} trend={null} isPositive={null} icon={<IconTarget />} helpText="Referência de quão bem a instituição bateu a meta neste mesmo grupo no ano passado."/>
+                                </>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* GRÁFICOS E INSIGHTS DIRETOS */}
+                    <div className="mb-8 md:mb-10">
+                        <h2 className="text-base md:text-lg font-bold text-slate-800">Visualização de Cenários</h2>
+                        <p className="text-xs md:text-sm text-slate-500 mb-4">Acompanhamento gráfico interativo para identificar tendências, proporção de cumprimento de metas e composição do portfólio.</p>
+                        
+                        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                            <div className="xl:col-span-2 flex flex-col">
+                                <ChartContainer id="chart-comparativo" type={chartComparativo.type} data={chartComparativo.data} options={chartComparativo.options} />
+                                <div className="mt-2 flex items-start gap-1 text-[10px] md:text-xs text-slate-500">
+                                    <div className="shrink-0 mt-0.5"><IconInfo /></div> <p><strong>Como ler este gráfico:</strong> Compara o desempenho lado a lado do ano atual (barras coloridas) com o ano anterior (barras cinzas), detalhando por categorias.</p>
+                                </div>
+                                <div className="mt-4 p-4 md:p-5 bg-blue-50/50 rounded-xl border border-blue-100 flex gap-3 md:gap-4 items-start text-xs md:text-sm shadow-sm">
+                                    <div className="p-1.5 md:p-2 bg-blue-100 text-senai-blue rounded-lg shrink-0"><IconTrendingUp /></div>
+                                    <div>
+                                        <strong className="text-slate-800 block mb-1 text-sm md:text-base">Análise de Portfólio ({prevAno} vs {ano})</strong>
+                                        <span className="text-slate-600 leading-relaxed">
+                                            Observando a fragmentação por <strong>{modalidade === 'Todas' ? 'Modalidades' : 'Formatos'}</strong>, a categoria <strong>{destaquePositivo.cat}</strong> assumiu o protagonismo como principal motor de crescimento. Em contrapartida, <strong>{destaqueNegativo.cat}</strong> apresentou a maior retração volumétrica no escopo selecionado.
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="flex flex-col gap-6 w-full">
+                                <div className="flex flex-col">
+                                    <DoughnutWithText id="chart-metas" type={chartMetas.type} data={chartMetas.data} options={chartMetas.options} centerText={`${atingimentoMetaAtual}%`} centerLabel="Realizado" />
+                                    <div className="mt-2 flex items-start gap-1 text-[10px] md:text-xs text-slate-500">
+                                        <div className="shrink-0 mt-0.5"><IconInfo /></div> <p><strong>Gráfico de Meta:</strong> A parte colorida representa o que já foi matriculado, e a parte cinza representa o que falta vender/matricular.</p>
+                                    </div>
+                                    <div className="mt-3 p-3 md:p-4 bg-purple-50/50 rounded-xl border border-purple-100 flex gap-2 md:gap-3 text-xs md:text-sm shadow-sm">
+                                        <div className="text-purple-600 shrink-0 mt-0.5"><IconTarget /></div>
+                                        <div>
+                                            <strong className="text-slate-800 block mb-1">Diagnóstico de Meta</strong>
+                                            <span className="text-slate-600">Com <strong>{atingimentoMetaAtual}%</strong> concluído do previsto, a performance reflete <strong>{metaStatus}</strong>. Faltam {(currentData.previsto - currentData.realizado > 0 ? currentData.previsto - currentData.realizado : 0).toLocaleString('pt-BR')} conversões.</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div className="flex flex-col">
+                                    <ChartContainer id="chart-historico" type={chartHistorico.type} data={chartHistorico.data} options={chartHistorico.options} />
+                                    <div className="mt-2 flex items-start gap-1 text-[10px] md:text-xs text-slate-500">
+                                        <div className="shrink-0 mt-0.5"><IconInfo /></div> <p><strong>Gráfico de Linha:</strong> Mostra se a instituição está crescendo ou encolhendo ao longo dos anos para o filtro atual.</p>
+                                    </div>
+                                    <div className="mt-3 p-3 md:p-4 bg-slate-50 rounded-xl border border-slate-200 flex gap-2 md:gap-3 text-xs md:text-sm shadow-sm">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-500 shrink-0 mt-0.5"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                                        <div>
+                                            <strong className="text-slate-800 block mb-1">Trajetória Temporal</strong>
+                                            <span className="text-slate-600">A visão macro sinaliza uma <strong>{histTrend}</strong> global de <strong>{Math.abs(histVar)}%</strong> para esta seleção específica ao longo da série histórica avaliada.</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* SEÇÃO DE INSIGHTS STRATÉGICOS */}
+                    <div className="mb-8 md:mb-10">
+                        <h2 className="text-xl md:text-2xl font-bold text-slate-800 flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-senai-blue shrink-0"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                            Inteligência Comparativa ({formato} - {modalidade})
+                        </h2>
+                        <p className="text-xs md:text-sm text-slate-500 mb-6 mt-1">Textos de inteligência gerados de forma robótica pelo painel. Estes parágrafos lêem a matemática dos gráficos e a traduzem em relatórios escritos, destacando anomalias e motores de crescimento.</p>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                            <div className={`bg-white p-5 md:p-6 rounded-2xl border-l-4 ${varMatriculas >= 0 ? 'border-green-500' : 'border-red-500'} shadow-sm flex flex-col`}>
+                                <h3 className="font-bold text-slate-800 mb-3 text-base md:text-lg flex items-center gap-2"><IconUsers /> 1. Volume vs Ano Anterior</h3>
+                                <p className="text-slate-600 text-xs md:text-sm leading-relaxed flex-1">
+                                    Sob os filtros selecionados, o ciclo atual registrou <strong>{currentData.realizado.toLocaleString('pt-BR')}</strong> matrículas ativas. Isto equivale a {varMatriculas >= 0 ? <span className="text-green-600 font-bold">um crescimento relativo de {varMatriculas}%</span> : <span className="text-red-600 font-bold">uma retração de {Math.abs(varMatriculas)}%</span>} em comparação a {prevAno} (onde tivemos {prevData.realizado.toLocaleString('pt-BR')} alunos). O balanço operacional absoluto foi de {currentData.realizado - prevData.realizado > 0 ? '+' : ''}{(currentData.realizado - prevData.realizado).toLocaleString('pt-BR')} alunos neste cruzamento de dados.
+                                </p>
+                            </div>
+
+                            <div className="bg-white p-5 md:p-6 rounded-2xl border-l-4 border-senai-blue shadow-sm row-span-2 flex flex-col">
+                                <h3 className="font-bold text-slate-800 mb-3 text-base md:text-lg flex items-center gap-2"><IconTrendingUp /> 2. Destaques (Ranking por {modalidade === 'Todas' ? 'Modalidade' : 'Formato'})</h3>
+                                <div className="flex-1 space-y-4">
+                                    <div>
+                                        <h4 className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Top Crescimento (Frente a {prevAno})</h4>
+                                        {tops.length > 0 ? (
+                                            <ul className="space-y-2">
+                                                {tops.map((item, idx) => (
+                                                    <li key={idx} className="flex justify-between items-center bg-green-50 px-3 py-2 rounded-lg border border-green-100">
+                                                        <span className="text-xs md:text-sm font-medium text-slate-700 truncate mr-2">{item.cat}</span>
+                                                        <span className="text-xs md:text-sm font-bold text-green-700 shrink-0">+{item.variacaoAbsoluta.toLocaleString('pt-BR')} <span className="text-[10px] md:text-xs font-normal">({item.variacaoRelativa.toFixed(1)}%)</span></span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        ) : <p className="text-xs md:text-sm text-slate-400 italic">Sem crescimento registado.</p>}
+                                    </div>
+                                    
+                                    <div>
+                                        <h4 className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 mt-4">Top Retração Crítica</h4>
+                                        {bottoms.length > 0 ? (
+                                            <ul className="space-y-2">
+                                                {bottoms.map((item, idx) => (
+                                                    <li key={idx} className="flex justify-between items-center bg-red-50 px-3 py-2 rounded-lg border border-red-100">
+                                                        <span className="text-xs md:text-sm font-medium text-slate-700 truncate mr-2">{item.cat}</span>
+                                                        <span className="text-xs md:text-sm font-bold text-red-700 shrink-0">{item.variacaoAbsoluta.toLocaleString('pt-BR')} <span className="text-[10px] md:text-xs font-normal">({item.variacaoRelativa.toFixed(1)}%)</span></span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        ) : <p className="text-xs md:text-sm text-slate-400 italic">Nenhuma perda de volume estatístico registada.</p>}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="bg-white p-5 md:p-6 rounded-2xl border-l-4 border-orange-400 shadow-sm flex flex-col">
+                                <h3 className="font-bold text-slate-800 mb-3 text-base md:text-lg flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>
+                                    3. Concentração Interna
+                                </h3>
+                                <p className="text-slate-600 text-xs md:text-sm leading-relaxed flex-1">
+                                    Com este escopo de filtros aplicado, a linha de negócio <strong>{shareCategorias[0]?.cat}</strong> é a mais representativa, dominando <strong>{shareCategorias[0]?.pct.toFixed(1)}%</strong> da fatia analisada ({shareCategorias[0]?.val.toLocaleString('pt-BR')} alunos ativos). 
+                                    {shareCategorias.length > 1 && (
+                                        <span> O segundo maior expoente é <strong>{shareCategorias[1]?.cat}</strong> com {shareCategorias[1]?.pct.toFixed(1)}%.</span>
+                                    )}
+                                </p>
+                            </div>
+                            
+                            <div className="bg-white p-5 md:p-6 rounded-2xl border-l-4 border-purple-500 shadow-sm flex flex-col md:col-span-2">
+                                <h3 className="font-bold text-slate-800 mb-3 text-base md:text-lg flex items-center gap-2">
+                                    <div className="shrink-0"><IconTarget /></div>
+                                    4. Desempenho Frente ao Previsto (Aderência à Meta)
+                                </h3>
+                                <p className="text-slate-600 text-xs md:text-sm leading-relaxed mb-4 flex-1">
+                                    O planejamento orçamentário e estratégico para o cenário filtrado ({formato} - {modalidade}) estabeleceu uma previsão de <strong>{currentData.previsto.toLocaleString('pt-BR')}</strong> matrículas. Com a entrega de <strong>{currentData.realizado.toLocaleString('pt-BR')}</strong> matrículas ativas até o momento, a operação consolidou <strong>{atingimentoMetaAtual}%</strong> de aderência ao objetivo.
+                                </p>
+                                <div className={`p-3 md:p-4 rounded-xl text-xs md:text-sm border ${isMetaSuperada ? 'bg-purple-50 border-purple-100 text-purple-800' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
+                                    <strong>{isMetaSuperada ? 'Superávit Operacional:' : 'Gap Comercial Ativo:'}</strong> {isMetaSuperada ? `A meta foi superada com sucesso! Temos um excedente de ${gapAbsoluto.toLocaleString('pt-BR')} matrículas acima do volume planejado para o período.` : currentData.previsto === 0 ? `Não havia meta (previsto) cadastrada para este recorte estatístico.` : `Ainda restam ${gapAbsoluto.toLocaleString('pt-BR')} matrículas a serem realizadas para o cumprimento integral (100%) da meta estabelecida para este bimestre.`}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* TABELA COMPARATIVA DETALHADA */}
+                    <div className="mb-10 bg-white rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-slate-200 overflow-hidden w-full">
+                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                            <div>
+                                <h2 className="text-xl md:text-2xl font-bold text-slate-800 flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-senai-blue shrink-0"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line><line x1="9" y1="9" x2="9" y2="21"></line><line x1="15" y1="9" x2="15" y2="21"></line></svg>
+                                    Rastreamento Detalhado (Por {modalidade === 'Todas' ? 'Modalidade' : 'Formato'})
+                                </h2>
+                                <p className="text-slate-500 text-xs md:text-sm mt-1">A tabela e o gráfico de 3 anos permitem uma auditoria visual micro, útil para identificar flutuações e defender orçamentos por área de ensino específica.</p>
+                            </div>
+                        </div>
+
+                        <div className="mb-8 flex flex-col w-full">
+                            <ChartContainer id="chart-detalhamento-3-anos" type={chartDetalhamento3Anos.type} data={chartDetalhamento3Anos.data} options={chartDetalhamento3Anos.options} />
+                            <div className="mt-2 flex items-start gap-1 text-[10px] md:text-xs text-slate-500">
+                                <div className="shrink-0 mt-0.5"><IconInfo /></div> <p><strong>Gráfico em Blocos Trienal:</strong> Cada agrupamento exibe o comportamento da modalidade em 2024 (Cinza), 2025 (Azul Claro) e 2026 (Azul Escuro). Excelente para notar consistência de crescimento ou picos isolados de campanhas. Os rótulos de dados numéricos foram dispostos na vertical para manter a leitura limpa.</p>
+                            </div>
+                        </div>
+
+                        <div className="overflow-x-auto custom-scrollbar w-full">
+                            <table className="w-full text-left border-collapse min-w-[600px]">
+                                <thead>
+                                    <tr className="bg-slate-50 border-b border-slate-200">
+                                        <th className="p-3 md:p-4 text-xs md:text-sm font-bold text-slate-700 rounded-tl-xl whitespace-nowrap">Segmentação</th>
+                                        <th className="p-3 md:p-4 text-xs md:text-sm font-bold text-slate-700 text-right whitespace-nowrap">Realizado {prevAno}</th>
+                                        <th className="p-3 md:p-4 text-xs md:text-sm font-bold text-slate-700 text-right whitespace-nowrap">Realizado {ano}</th>
+                                        <th className="p-3 md:p-4 text-xs md:text-sm font-bold text-slate-700 text-right whitespace-nowrap">Variação (Absoluta)</th>
+                                        <th className="p-3 md:p-4 text-xs md:text-sm font-bold text-slate-700 text-right rounded-tr-xl whitespace-nowrap">Crescimento (%)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {tabelaComparativa.map((row, idx) => (
+                                        <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                                            <td className="p-3 md:p-4 text-xs md:text-sm font-medium text-slate-800 whitespace-nowrap">{row.cat}</td>
+                                            <td className="p-3 md:p-4 text-xs md:text-sm text-slate-600 text-right">{row.valPrev.toLocaleString('pt-BR')}</td>
+                                            <td className="p-3 md:p-4 text-xs md:text-sm font-bold text-slate-800 text-right">{row.valAtual.toLocaleString('pt-BR')}</td>
+                                            <td className={`p-3 md:p-4 text-xs md:text-sm font-medium text-right ${row.varAbs > 0 ? 'text-green-600' : row.varAbs < 0 ? 'text-red-600' : 'text-slate-500'}`}>
+                                                {row.varAbs > 0 ? '+' : ''}{row.varAbs.toLocaleString('pt-BR')}
+                                            </td>
+                                            <td className="p-3 md:p-4 text-right">
+                                                <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] md:text-xs font-bold ${
+                                                    row.varRel > 0 ? 'bg-green-100 text-green-700' : 
+                                                    row.varRel < 0 ? 'bg-red-100 text-red-700' : 
+                                                    'bg-slate-100 text-slate-600'
+                                                }`}>
+                                                    {row.varRel > 0 ? '↑' : row.varRel < 0 ? '↓' : ''}
+                                                    {row.varAbs === 0 && row.valPrev === 0 ? '-' : `${row.varRel > 0 ? '+' : ''}${row.varRel.toFixed(1)}%`}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    <tr className="bg-slate-800 text-white font-bold">
+                                        <td className="p-3 md:p-4 text-xs md:text-sm rounded-bl-xl whitespace-nowrap">TOTAL SELECIONADO</td>
+                                        <td className="p-3 md:p-4 text-xs md:text-sm text-right text-slate-300">{prevData.realizado.toLocaleString('pt-BR')}</td>
+                                        <td className="p-3 md:p-4 text-xs md:text-sm text-right text-slate-100">{currentData.realizado.toLocaleString('pt-BR')}</td>
+                                        <td className={`p-3 md:p-4 text-xs md:text-sm text-right ${currentData.realizado - prevData.realizado > 0 ? 'text-green-400' : currentData.realizado - prevData.realizado < 0 ? 'text-red-400' : 'text-slate-300'}`}>
+                                            {currentData.realizado - prevData.realizado > 0 ? '+' : ''}{(currentData.realizado - prevData.realizado).toLocaleString('pt-BR')}
+                                        </td>
+                                        <td className="p-3 md:p-4 text-right rounded-br-xl">
+                                            <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] md:text-xs font-bold ${varMatriculas > 0 ? 'bg-green-500/20 text-green-400' : varMatriculas < 0 ? 'bg-red-500/20 text-red-400' : 'bg-slate-600 text-slate-300'}`}>
+                                                {varMatriculas > 0 ? '↑' : varMatriculas < 0 ? '↓' : ''}
+                                                {varMatriculas > 0 ? '+' : ''}{varMatriculas}%
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <div className="mt-3 flex items-start gap-1 text-[10px] md:text-xs text-slate-500">
+                                <div className="shrink-0 mt-0.5"><IconInfo /></div> <p><strong>Interpretação da Tabela:</strong> A coluna de Variação mostra a diferença absoluta (em número de alunos) ganhos ou perdidos. A coluna Crescimento traduz esse impacto em percentagem relativa à base anterior. A última linha reflete a totalização dos seus filtros de topo.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer className="mt-8 text-center text-slate-400 text-xs md:text-sm pb-8 border-t border-slate-200 pt-6">
+                        <p>Desenvolvido para Inteligência e Estratégia Educacional.</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
